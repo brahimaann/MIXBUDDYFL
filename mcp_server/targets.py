@@ -91,12 +91,19 @@ def _tolerance(key, t):
     return 0.02
 
 
-def check(metrics: dict, targets: dict, group: str = "all") -> dict:
+LEVEL_SUFFIXES = (".lufs", ".true_peak_dbfs", ".crest_db")
+
+
+def check(metrics: dict, targets: dict, group: str = "all", stage: str = "mix") -> dict:
+    """stage="mix" skips absolute level/peak metrics (a pre-master mix is
+    meant to be quieter and peakier than the finished masters in a crate)."""
     groups = targets.get("groups", {})
     used = group if group in groups else "all"
     g = groups.get(used, {"n_songs": 0, "metrics": {}})
     outside, inside = [], 0
     for k, v in metrics.items():
+        if stage == "mix" and k.endswith(LEVEL_SUFFIXES):
+            continue
         t = g["metrics"].get(k)
         if not t:
             continue
@@ -114,6 +121,6 @@ def check(metrics: dict, targets: dict, group: str = "all") -> dict:
                         "normal_range": [t["p10"], t["p90"]], "typical": t["p50"],
                         "how_far": round(far, 2)})
     outside.sort(key=lambda r: -r["how_far"])
-    return {"group": used, "group_songs": g["n_songs"],
+    return {"group": used, "group_songs": g["n_songs"], "stage": stage,
             "inside": inside, "outside": outside,
             "available_groups": sorted(groups)}

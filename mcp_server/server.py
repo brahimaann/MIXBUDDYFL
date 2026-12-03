@@ -484,7 +484,8 @@ def compare_to_reference(
 
 @mcp.tool()
 def compare_to_targets(
-    mix_path: str, vocal_path: str = "", beat_path: str = "", group: str = ""
+    mix_path: str, vocal_path: str = "", beat_path: str = "", group: str = "",
+    stage: str = "mix",
 ) -> dict:
     """
     Check a mix against the normal ranges MixBuddy Lab measured across many
@@ -502,6 +503,9 @@ def compare_to_targets(
         beat_path: Optional beat-only bounce (everything except vocals).
         group: Targets group, e.g. "genre:rap" or "source:musdb". Empty or
             unknown falls back to "all"; available_groups lists the choices.
+        stage: "mix" (default) for an unmastered bounce: skips loudness, true
+            peak and crest, which only make sense against finished masters.
+            "master" checks them too.
 
     Returns: summary, group used, metrics inside the range, and the ones
         outside it (farthest first) with value, normal_range and typical.
@@ -521,7 +525,7 @@ def compare_to_targets(
         metrics = targets.measure(mix_path, vocal_path, beat_path)
     except Exception as exc:  # noqa: BLE001
         return {"error": f"Analysis failed: {exc}"}
-    res = targets.check(metrics, t, group or "all")
+    res = targets.check(metrics, t, group or "all", "master" if stage == "master" else "mix")
     top = ", ".join(f"{r['metric']} {r['side']}" for r in res["outside"][:3])
     res["summary"] = (
         f"Vs {res['group']} ({res['group_songs']} songs): "
