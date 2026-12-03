@@ -1,0 +1,126 @@
+"""
+Progress log: every comparison MixBuddy runs is appended to
+~/.mix-buddy/progress.jsonl (or $MIXBUDDY_HOME), so it can show how a song
+moved from bounce to bounce, and how mixes drift over weeks.
+
+Each row: time, song (from the file name), file, file time, what it was
+compared against, a score (mean distance from the target, lower is closer),
+the six band shares, the vocal-over-beat numbers when stems were given, and
+the moves MixBuddy suggested. Outcomes (used / changed / skipped) come from
+log_suggestion_outcome.
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import time
+
+import numpy as np
+
+KEY = ("mix.band_share_db.", "relations.vocal_over_beat_kw_db", "relations.vocal_over_beat_200_5k_db",
+       "mix.correlation", "mix.transient_ratio", "mix.lufs", "stems.vocals.band_share_db.high_mids")
+HABITS = {  # Brahima's known habits (my_fingerprint.md): metric, direction that's good
+    "mix.band_share_db.high_mids": ("dark top end", +1),
+    "mix.band_share_db.low_bass": ("crowded 60-200 Hz", -1),
+    "mix.band_share_db.sub_bass": ("light deep sub", +1),
+    "relations.vocal_over_beat_200_5k_db": ("vocal a bit low", +1),
+}
+
+
+def path() -> str:
+    base = os.environ.get("MIXBUDDY_HOME") or os.path.join(os.path.expanduser("~"), ".mix-buddy")
+    os.makedirs(base, exist_ok=True)
+    return os.path.join(base, "progress.jsonl")
+
+
+def song_name(file_path: str) -> str:
+    """'MYGIRL3X.ver2.wav', 'MYGIRL3X v3 master.wav' -> 'mygirl3x'."""
+    n = os.path.splitext(os.path.basename(file_path))[0]
+    n = re.split(r"[._ ]+(?:v|ver|version|mix|master|mas|mstr|final|bounce|demo|rough)\d*\b", n, flags=re.I)[0]
+    n = re.sub(r"[._ ]+\d{3,8}$", "", n)
+    return re.sub(r"[^a-z0-9]+", " ", n.lower()).strip() or "unknown"
+
+
+def record(kind: str, file_path: str, against: str, metrics: dict, score: float | None,
+           suggestions: list | None = None, song: str = "") -> dict:
+    row = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": kind,
+           "song": song or song_name(file_path), "file": os.path.basename(file_path),
+           "file_time": time.strftime("%Y-%m-%dT%H:%M", time.localtime(os.path.getmtime(file_path)))
+           if os.path.exists(file_path) else "",
+           "against": against, "score": None if score is None else round(float(score), 2),
+           "metrics": {k: round(v, 2) for k, v in metrics.items() if k.startswith(KEY)}}
+    if suggestions:
+        row["suggested"] = suggestions
+    with open(path(), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return row
+
+
+def outcome(song: str, suggestion: str, action: str, note: str = "") -> dict:
+    row = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": "outcome", "song": song_name(song) if "." in song else song.lower(),
+           "suggestion": suggestion, "action": action, "note": note}
+    with open(path(), "a", encoding="utf-8") as fh:
+        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    return row
+
+
+def rows() -> list[dict]:
+    p = path()
+    if not os.path.exists(p):
+        return []
+    with open(p, encoding="utf-8") as fh:
+        return [json.loads(l) for l in fh if l.strip()]
+
+
+def report(song: str = "", last: int = 30) -> dict:
+    all_rows = rows()
+    checks = [r for r in all_rows if r.get("kind") != "outcome"]
+    if song:
+        s = song_name(song) if "." in song else re.sub(r"[^a-z0-9]+", " ", song.lower()).strip()
+        checks = [r for r in checks if r["song"] == s or s in r["song"]]
+    if not checks:
+        return {"summary": "Nothing logged yet" + (f" for {song}" if song else "") + ".", "entries": 0}
+    out = {"entries": len(checks)}
+    # per song: first vs latest
+    by = {}
+    for r in checks:
+        by.setdefault(r["song"], []).append(r)
+    songs = []
+    for name, rs in by.items():
+        a, b = rs[0], rs[-1]
+        d = {"song": name, "checks": len(rs), "first": a["time"][:10], "latest": b["time"][:10]}
+        if a.get("score") is not None and b.get("score") is not None and len(rs) > 1:
+            d["score_first"], d["score_latest"] = a["score"], b["score"]
+            d["closer"] = b["score"] < a["score"]
+        moved = {k: round(b["metrics"][k] - a["metrics"][k], 1) for k in b["metrics"]
+                 if k in a["metrics"] and abs(b["metrics"][k] - a["metrics"][k]) >= 1.0}
+        if moved:
+            d["moved_db"] = moved
+        songs.append(d)
+    out["songs"] = sorted(songs, key=lambda d: d["latest"], reverse=True)[:last]
+    # habits over the most recent checks (one per song, latest)
+    latest = [rs[-1] for rs in by.values()][-last:]
+    habits = []
+    for k, (name, good) in HABITS.items():
+        vals = [r["metrics"][k] for r in latest if k in r["metrics"]]
+        if len(vals) >= 4:
+            half = len(vals) // 2
+            trend = float(np.median(vals[half:]) - np.median(vals[:half]))
+            habits.append({"habit": name, "metric": k, "recent_median": round(float(np.median(vals[half:])), 1),
+                           "trend_db": round(trend, 1),
+                           "direction": "better" if trend * good > 0.5 else "worse" if trend * good < -0.5 else "flat"})
+    if habits:
+        out["habits"] = habits
+    outs = [r for r in all_rows if r.get("kind") == "outcome"]
+    if outs:
+        tally = {}
+        for r in outs:
+            tally.setdefault(r["suggestion"], {}).setdefault(r["action"], 0)
+            tally[r["suggestion"]][r["action"]] += 1
+        out["suggestion_outcomes"] = tally
+    closer = [d for d in songs if "closer" in d]
+    out["summary"] = (f"{len(checks)} checks across {len(by)} songs"
+                      + (f"; {sum(d['closer'] for d in closer)} of {len(closer)} re-checked songs got closer to target"
+                         if closer else "") + ".")
+    return {"summary": out.pop("summary"), **out}

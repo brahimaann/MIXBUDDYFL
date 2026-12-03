@@ -35,6 +35,10 @@ import tap_reader  # noqa: E402
 import archive  # noqa: E402
 import problem_atlas  # noqa: E402
 import targets  # noqa: E402
+import songs  # noqa: E402
+import takes  # noqa: E402
+import progress  # noqa: E402
+import eqfit  # noqa: E402
 
 mcp = FastMCP("audio-mixing-analyzer")
 
@@ -532,7 +536,153 @@ def compare_to_targets(
         f"{res['inside']} metrics in range, {len(res['outside'])} outside"
         + (f"; furthest: {top}." if top else ".")
     )
+    gm = t["groups"][res["group"]]["metrics"]
+    gap = {b: metrics[f"mix.band_share_db.{b}"] - gm[f"mix.band_share_db.{b}"]["p50"] for b in songs.BANDS
+           if f"mix.band_share_db.{b}" in metrics and f"mix.band_share_db.{b}" in gm}
+    eq = _safe(eqfit.fit, gap) if gap else None
+    if eq:
+        res["eq_suggestion"] = eq
+    score = float(np.mean([r["how_far"] for r in res["outside"]])) * len(res["outside"]) / max(
+        1, len(res["outside"]) + res["inside"]) if res["outside"] else 0.0
+    _safe(progress.record, "targets", mix_path, res["group"], metrics, score,
+          [f"{b['type']} {b['freq_hz']} Hz {b['gain_db']:+} dB" for b in (eq or {}).get("bands", [])])
     return {"summary": res.pop("summary"), **res}
+
+
+@mcp.tool()
+def compare_to_song(
+    mix_path: str, sample: str, vocal_path: str = "", beat_path: str = "",
+    stage: str = "mix", nearest: int = 5, genre: str = "",
+) -> dict:
+    """
+    Compare a mix against ONE sample song the user picks, and list the songs
+    in their measured library that are built most like the mix.
+
+    The sample can be any audio file path (any song, it doesn't have to be in
+    a crate), or the name of a song in the library ("Sticky", "Never Bend -
+    03 Greedo"). Library songs the lab split into stems also give
+    vocal-over-beat numbers to compare with the user's vocal/beat bounces.
+
+    Use this for "make it sit like <song>" or "compare my bounce to <file>".
+    Every run is saved to the progress log.
+
+    Args:
+        mix_path: The user's bounce.
+        sample: Path to the sample song, or a song name from the library.
+        vocal_path / beat_path: Optional vocal-only and beat-only bounces.
+        stage: "mix" (default) skips loudness/peaks/crest; "master" includes them.
+        nearest: How many closest library songs to list (0 = none).
+        genre: Limit closest songs to a targets genre ("rap",
+            "rnb-trapsoul", "afro-dancehall", "club", "latin").
+
+    Returns: summary, differences vs the sample (biggest first), an
+        eq_suggestion in Fruity Parametric EQ 2 terms, closest_songs.
+    """
+    for p in (mix_path, vocal_path, beat_path):
+        if p and not os.path.isfile(p):
+            return {"error": f"File not found at {p}"}
+    lib = songs.load_library()
+    try:
+        mine = songs.measure_file(mix_path, vocal_path, beat_path)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"Analysis failed: {exc}"}
+    if os.path.isfile(sample):
+        try:
+            ref = songs.measure_file(sample)
+        except Exception as exc:  # noqa: BLE001
+            return {"error": f"Could not analyze the sample: {exc}"}
+        ref_name, ref_id, also = os.path.basename(sample), "", []
+    else:
+        if not lib:
+            return {"error": f"'{sample}' isn't a file, and no library.json was found to look it up.",
+                    "fix": "Pass a file path, or copy MixBuddy Lab's out/library.json next to targets.json."}
+        hit, also = songs.find_song(sample, lib)
+        if not hit:
+            return {"error": f"No song like '{sample}' in the library ({len(lib)} songs). Pass a file path instead."}
+        ref, ref_name, ref_id = hit["metrics"], songs.label(hit), hit["id"]
+    st = "master" if stage == "master" else "mix"
+    diffs = songs.compare(mine, ref, st)
+    gap = songs.band_gap(mine, ref)
+    eq = _safe(eqfit.fit, gap) if gap else None
+    out = {"sample": ref_name, "stage": st, "bpm_mine": mine.get("bpm"), "bpm_sample": ref.get("bpm"),
+           "band_gap_db": {k: round(v, 1) for k, v in gap.items()}, "differences": diffs[:15]}
+    if also:
+        out["other_matches"] = also
+    if not any(k.startswith("relations.") for k in ref) and (vocal_path or beat_path):
+        out["note"] = "The sample has no stems measured, so vocal-over-beat can't be compared with it."
+    if eq:
+        out["eq_suggestion"] = eq
+    if nearest and lib:
+        out["closest_songs"] = songs.nearest(mine, lib, nearest, genre, ref_id)
+    score = float(np.mean([min(d["how_far"], 5) for d in diffs])) if diffs else 0.0
+    _safe(progress.record, "song", mix_path, ref_name, mine, score,
+          [f"{b['type']} {b['freq_hz']} Hz {b['gain_db']:+} dB" for b in (eq or {}).get("bands", [])])
+    top = ", ".join(f"{d['metric'].split('.')[-1]} {d['diff']:+}" for d in diffs[:3])
+    out_summary = f"Vs {ref_name}: {len(diffs)} differences" + (f"; biggest: {top}." if top else "; very close.")
+    return {"summary": out_summary, **out}
+
+
+@mcp.tool()
+def check_vocal_take(file_path: str, group: str = "genre:rap") -> dict:
+    """
+    Check a raw vocal recording before mixing it: clipping, level, noise,
+    dark or boomy tone (vs finished vocals in the genre), mic-distance swings
+    and recurring room resonances (vs the user's earlier takes), sibilance
+    frequency and pitch, plus a starting vocal chain for this take.
+
+    Use this when the user records a new take or asks "is this take good?".
+    Each checked take is remembered, so later checks can spot changes.
+
+    Args:
+        file_path: The raw take (FL "Audio" folder recording, or any wav/mp3).
+        group: targets.json group for "finished vocals" (default genre:rap).
+
+    Returns: summary, flags, starting_chain, and the measurements.
+    """
+    if not os.path.isfile(file_path):
+        return {"error": f"File not found at {file_path}"}
+    t = targets.load_targets()
+    fin = None
+    if t:
+        g = t["groups"].get(group) or t["groups"].get("all")
+        fin = {k: v for k, v in g["metrics"].items() if k.startswith("stems.vocals.band_share_db.")}
+    try:
+        return takes.check(file_path, fin)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"Analysis failed: {exc}"}
+
+
+@mcp.tool()
+def progress_log(song: str = "", last: int = 30) -> dict:
+    """
+    Show how mixes moved over time, from every compare_to_song and
+    compare_to_targets run: per song first vs latest check (closer to the
+    target or not, which bands moved), the user's known habits trending
+    better/worse, and how often suggestions were used or skipped.
+
+    Args:
+        song: Optional song name or bounce file name to focus on.
+        last: How many recent songs to include.
+    """
+    return progress.report(song, last)
+
+
+@mcp.tool()
+def log_suggestion_outcome(song: str, suggestion: str, action: str, note: str = "") -> dict:
+    """
+    Record what the user did with a MixBuddy suggestion, so the progress log
+    learns which advice actually gets used.
+
+    Args:
+        song: Song name or bounce file name.
+        suggestion: Short id of the advice, e.g. "presence shelf 3 kHz +2 dB".
+        action: "used", "changed" (used with different settings; say how in
+            note) or "skipped".
+        note: Optional detail, e.g. "settled on +1.5 dB".
+    """
+    if action not in ("used", "changed", "skipped"):
+        return {"error": "action must be used, changed or skipped"}
+    return progress.outcome(song, suggestion, action, note)
 
 
 # ---------------------------------------------------------------------------
