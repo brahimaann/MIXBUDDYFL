@@ -1,0 +1,50 @@
+# Brahima's mix fingerprint
+
+Measured 2026-12-03 by MixBuddy Lab from 389 of Brahima's bounces (Desktop\MRND
+and FL Projects, Jan-Nov 2026), 635 raw vocal takes, and 45 of their songs
+split into vocal/beat with Demucs. Compared against 33 rap songs from their
+own reference crate. Use it to know where to look first, not as a verdict on a
+new mix: measure the new bounce, then check whether the old habit is there.
+
+**Default comparison group: `genre:rap`.** The `all` group in targets.json is
+mostly pop/rock (MUSDB), so always pass `group="genre:rap"` to
+`compare_to_targets` unless Brahima says the song is R&B (`genre:rnb-trapsoul`)
+or afro/dancehall (`genre:afro-dancehall`).
+
+## Habits, most important first
+
+| Habit | Their typical value | Rap crate typical (p10-p90) | First move |
+|---|---|---|---|
+| Dark top end | high_mids (2-6 kHz) share -19.5 dB in mixes | -15.5 (-19.4 to -12.4) | Fix at the vocal first (presence shelf from ~3 kHz), then the bus |
+| Crowded 60-200 Hz | low_bass share -3.9 dB, 55% of mixes above range | -8.0 (-10.8 to -4.3) | High-pass vocal ~90 Hz; pull 808/kick 2-3 dB in 60-200 Hz |
+| Light deep sub | sub_bass share -4.7 dB (Nov 2026: -7.3) | -2.6 (-5.6 to -1.1) | Check the 808 note; an octave lower or a sine sub layer |
+| Vocal a bit low | vocal_over_beat_kw_db -4.5 dB; _200_5k_db +2.3 dB, 31% of songs below range | -2.7 / +4.3 (+0.4 to +5.9) | Dip the beat 500 Hz-2 kHz before raising the vocal |
+| Beat masks vocal mids | vocal_masking_index.mid_range 0.45 | 0.35 | Dynamic EQ on the beat bus keyed from the vocal |
+| 808 and kick tie | low_end_bass_minus_drums_db 0 dB | +12.5 | Decide who owns 40-120 Hz; sidechain the 808 to the kick or vice versa |
+| Masters a bit quiet | -10.7 LUFS | -9.1 (-11.6 to -6.1) | About 1.5 LU more if they want crate level |
+
+Mastering in their sessions adds ~2.5 LU and ~-0.9 dB crest but moves tone by
+under 1 dB, so tone problems must be fixed in the mix.
+
+Trend: October-November 2026 mixes are much brighter (high_mids -13 to -16 dB,
+inside the rap range) and wider (correlation 0.85 vs 0.97 before), but the deep
+sub dropped below range. Praise the brighter top; watch the sub.
+
+## Voice and recording
+
+- Baritone rap voice: f0 about 125 Hz (108-134 within a take), adlibs ~180 Hz.
+  The 2nd harmonic near 250 Hz adds to 200-500 Hz build-up.
+- Raw takes are dark: 2-6 kHz share -20.9 dB vs -10.0 for finished rap
+  vocals, highs -26.6 vs -13.2, 60-200 Hz -9.9 vs -15.5. Likely mic choice or
+  distance (proximity effect). Suggest a few cm further back and slightly
+  off-axis before heavy EQ.
+- Sibilance peaks around 5.6 kHz (4.3-8.1): set de-essers at 5-6 kHz.
+- Gain staging is healthy: peaks ~-7 dBFS, singing level ~-24 dBFS, noise
+  floor ~-61 dBFS (36 dB SNR). 28 of 635 takes clipped at the preamp, and
+  takes are mono recorded into stereo files.
+
+## Songs worth using as their own references
+
+Vocal clearly on top (200 Hz-5 kHz): THECITYNEEDSME, YEAHOE,
+IWANTYOU(REDROOM). Most buried: FAWTY FLO, GET IT, Orange soda, MYGIRL3X,
+WAT HAPPAN.

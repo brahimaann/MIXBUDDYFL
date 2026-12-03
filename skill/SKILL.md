@@ -126,7 +126,7 @@ Map intent -> tool (call only what's relevant; don't run everything):
 | Width / phase / mono | `analyze_stereo_compatibility` |
 | Noise gate / expander / breath bleed | `analyze_noise_gate` |
 | Match a reference | `compare_to_reference` |
-| Compare to typical songs in a genre (no single reference) | `compare_to_targets` |
+| Compare to typical songs in a genre (no single reference) | `compare_to_targets` (Brahima: `group="genre:rap"`, see `references/my_fingerprint.md`) |
 | Recall project settings/history | `read_project_memory` |
 | Save project settings/history | `write_project_memory` |
 | Live FL connection check | `fl_status` |
@@ -244,6 +244,7 @@ Structure the answer:
 | `references/stereo_and_space.md` | Panning strategy, making mono sources wide (Haas/short-delay), reverb and delay send architecture. |
 | `references/plugin_notes.md` | How to read each plugin the user owns: knob directions, units, what bare numbers and modes mean. Attached automatically to `fl_get_plugin_params`. |
 | `references/gating_and_expansion.md` | Gate/expander theory and the breath-bleed diagnostic order (release first, then range/ratio, then sidechain filter, threshold last). |
+| `references/my_fingerprint.md` | Brahima's own mix habits measured from 389 old bounces and 635 raw takes vs their rap crate: dark top end, crowded 60-200 Hz, vocal ~2 dB low, voice and mic profile. Read it before diagnosing their mixes, and use `genre:rap` as the default `compare_to_targets` group. |
 
 **Reach for `static_mix_workflow.md` early.** When a user asks which plugin or
 what settings, check first whether the problem is actually balance,
