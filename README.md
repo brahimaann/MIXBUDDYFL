@@ -54,7 +54,10 @@ default; pass `include` to expand detail (e.g. `include="bands,resonances"`).
 | `analyze_stereo_compatibility` | Correlation, phase, mono safety |
 | `analyze_noise_gate` | Inter-phrase gap/breath-bleed detection + gate settings |
 | `compare_to_reference` | Loudness + spectral diff vs a reference |
-| `compare_to_targets` | Mix (and vocal/beat) vs normal ranges from [MixBuddy Lab](https://github.com/brahimaann/mixbuddy-lab)'s `targets.json` |
+| `compare_to_targets` | Mix (and vocal/beat) vs normal ranges from [MixBuddy Lab](https://github.com/brahimaann/mixbuddy-lab)'s `targets.json`, with Parametric EQ 2 bands for the gap |
+| `compare_to_song` | Mix vs one sample song (any file, or a song name from the lab's `library.json`), plus the closest library songs by tempo/punch/808/width |
+| `check_vocal_take` | Raw take check: clipping, noise, dark/boomy tone, mic-distance swings, recurring room resonances, de-esser frequency, starting chain |
+| `progress_log` / `log_suggestion_outcome` | Every comparison is saved to `~/.mix-buddy/progress.jsonl`: per-song first vs latest bounce, habit trends, which advice got used |
 | `read_project_memory` | Recall stored project context |
 | `write_project_memory` | Persist project context (read-then-replace) |
 | `fl_status` | Live FL Studio connection check |

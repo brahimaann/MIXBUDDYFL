@@ -30,6 +30,32 @@ Trend: October-November 2026 mixes are much brighter (high_mids -13 to -16 dB,
 inside the rap range) and wider (correlation 0.85 vs 0.97 before), but the deep
 sub dropped below range. Praise the brighter top; watch the sub.
 
+## Starting vocal chain (lead vocal, stock FL, CPU-light)
+
+A default for their voice; `check_vocal_take` adjusts it per take. Put it on
+the vocal bus, not on every vocal track.
+
+1. **Fruity Parametric EQ 2** (minimum phase, not LIN):
+   - High-pass 18 dB/oct at ~90 Hz (their lowest notes sit ~108 Hz).
+   - Cut 2-3 dB at ~250 Hz, Q ~1.2 (their 2nd harmonic plus mic proximity).
+     If the take is boomy, a second cut at 120-150 Hz.
+   - High shelf +3 dB from ~3 kHz (raw takes are ~11 dB darker than finished
+     rap vocals at 2-6 kHz; EQ only part of that, fix the rest at the mic).
+   - Optional air shelf +1-1.5 dB from ~10 kHz, after checking sibilance.
+2. **Fruity Limiter, COMP mode**: ratio ~3:1, attack 5-10 ms, release
+   80-120 ms, 3-6 dB of gain reduction. If one stage pumps, use two light ones.
+3. **De-esser at 5-6 kHz** (their S peaks ~5.6 kHz): 3-5 dB off the S sounds only.
+4. **Fruity Waveshaper**, subtle (mix 15-25%): adds presence without
+   another big EQ boost, which would lift room noise (takes have ~36 dB SNR).
+5. **Sends**: Fruity Reeverb 2 with low cut ~300 Hz, high cut ~7 kHz, short
+   decay; Fruity Delay 3 filtered the same way. Long, full-range reverb is
+   what makes a vocal sit behind the beat.
+6. **Beat bus**: dip 1-2 dB at 500 Hz-2 kHz (or sidechain it from the
+   vocal) before turning the vocal up, and keep it mono below ~120 Hz.
+
+At the mic: a few cm further back and slightly off-axis, input peaks around
+-10 to -6 dBFS (28 of 635 old takes clipped).
+
 ## Voice and recording
 
 - Baritone rap voice: f0 about 125 Hz (108-134 within a take), adlibs ~180 Hz.
