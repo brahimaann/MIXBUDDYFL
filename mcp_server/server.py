@@ -34,6 +34,7 @@ import plugin_notes  # noqa: E402
 import tap_reader  # noqa: E402
 import archive  # noqa: E402
 import problem_atlas  # noqa: E402
+import targets  # noqa: E402
 
 mcp = FastMCP("audio-mixing-analyzer")
 
@@ -479,6 +480,55 @@ def compare_to_reference(
         "reference_loudness_lufs": round(r_lufs, 2),
         "spectral_difference": spectral_diff,
     }
+
+
+@mcp.tool()
+def compare_to_targets(
+    mix_path: str, vocal_path: str = "", beat_path: str = "", group: str = ""
+) -> dict:
+    """
+    Check a mix against the normal ranges MixBuddy Lab measured across many
+    songs (targets.json): tonal balance, loudness, width, punch, and, with a
+    vocal and beat stem, how far the vocal sits over the beat per band and how
+    much the beat masks it.
+
+    Use this for "how does my mix compare to typical songs in my genre?" or
+    "is my vocal loud/clear enough over the beat?" when there's no single
+    reference track. Outside the range means worth a look, not wrong.
+
+    Args:
+        mix_path: Path to the bounced mix.
+        vocal_path: Optional vocal-only bounce (all vocal tracks together).
+        beat_path: Optional beat-only bounce (everything except vocals).
+        group: Targets group, e.g. "genre:rap" or "source:musdb". Empty or
+            unknown falls back to "all"; available_groups lists the choices.
+
+    Returns: summary, group used, metrics inside the range, and the ones
+        outside it (farthest first) with value, normal_range and typical.
+    """
+    t = targets.load_targets()
+    if t is None:
+        return {
+            "error": "No targets.json found.",
+            "fix": "Build it with MixBuddy Lab (python -m lab build) and copy "
+                   "out/targets.json to ~/.mix-buddy/targets.json, or set "
+                   "MIXBUDDY_TARGETS to its path.",
+        }
+    for p in (mix_path, vocal_path, beat_path):
+        if p and not os.path.isfile(p):
+            return {"error": f"File not found at {p}"}
+    try:
+        metrics = targets.measure(mix_path, vocal_path, beat_path)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"Analysis failed: {exc}"}
+    res = targets.check(metrics, t, group or "all")
+    top = ", ".join(f"{r['metric']} {r['side']}" for r in res["outside"][:3])
+    res["summary"] = (
+        f"Vs {res['group']} ({res['group_songs']} songs): "
+        f"{res['inside']} metrics in range, {len(res['outside'])} outside"
+        + (f"; furthest: {top}." if top else ".")
+    )
+    return {"summary": res.pop("summary"), **res}
 
 
 # ---------------------------------------------------------------------------

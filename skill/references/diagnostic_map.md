@@ -150,6 +150,23 @@ fixing the actual leak.
 
 ---
 
+## From `compare_to_targets`
+
+Ranges come from MixBuddy Lab's `targets.json` (many songs, by genre). Each
+item in `outside` is a metric past the p10-p90 range, farthest first. Outside
+the range means worth a look, not wrong: check the group matches the song
+(`genre:rap` vs `all`) and that the group has enough songs (`group_songs`).
+
+| Metric outside | Likely meaning | Action |
+|---|---|---|
+| `relations.vocal_over_beat_db` below | Vocal buried under the beat | Raise the vocal bus, or carve the beat (next row) before reaching for more compression. |
+| `relations.vocal_over_beat_by_band_db.high_mids` below / `vocal_masking_index.high_mids` above | Beat owns 2-6 kHz, so words get lost | Dynamic EQ or sidechain dip on the beat at 2-5 kHz keyed from the vocal; add presence on the vocal only after. |
+| `relations.vocal_masking_index.low_mids` above | Vocal and beat fighting at 200-500 Hz (mud) | High-pass/dip low-mids on the vocal, small dip on the beat where they overlap. |
+| `mix.band_share_db.<band>` above/below | Tonal tilt off for the genre | Broad shelf/bell on the master or the bus that owns that band; confirm with `analyze_frequency_spectrum`. |
+| `mix.side_minus_mid_db.low` above | Too much stereo in the low end | Mono the bass/808 below ~120 Hz; check with `analyze_stereo_compatibility`. |
+| `mix.crest_db` below / `mix.level_range_db` below | Over-squashed for the genre | Back off the limiter/bus compression. |
+| `mix.transient_ratio` below | Less punch than typical | Transient shaper or slower compressor attack on drums. |
+
 ## Before you reach for any of this
 
 Every table above prescribes *processing*. Check first whether the problem is

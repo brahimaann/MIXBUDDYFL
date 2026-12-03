@@ -54,6 +54,7 @@ default; pass `include` to expand detail (e.g. `include="bands,resonances"`).
 | `analyze_stereo_compatibility` | Correlation, phase, mono safety |
 | `analyze_noise_gate` | Inter-phrase gap/breath-bleed detection + gate settings |
 | `compare_to_reference` | Loudness + spectral diff vs a reference |
+| `compare_to_targets` | Mix (and vocal/beat) vs normal ranges from [MixBuddy Lab](https://github.com/brahimaann/mixbuddy-lab)'s `targets.json` |
 | `read_project_memory` | Recall stored project context |
 | `write_project_memory` | Persist project context (read-then-replace) |
 | `fl_status` | Live FL Studio connection check |

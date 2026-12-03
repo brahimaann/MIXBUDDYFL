@@ -126,6 +126,7 @@ Map intent -> tool (call only what's relevant; don't run everything):
 | Width / phase / mono | `analyze_stereo_compatibility` |
 | Noise gate / expander / breath bleed | `analyze_noise_gate` |
 | Match a reference | `compare_to_reference` |
+| Compare to typical songs in a genre (no single reference) | `compare_to_targets` |
 | Recall project settings/history | `read_project_memory` |
 | Save project settings/history | `write_project_memory` |
 | Live FL connection check | `fl_status` |
