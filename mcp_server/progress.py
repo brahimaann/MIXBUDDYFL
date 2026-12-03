@@ -18,7 +18,7 @@ import time
 
 import numpy as np
 
-KEY = ("mix.band_share_db.", "relations.vocal_over_beat_kw_db", "relations.vocal_over_beat_200_5k_db",
+KEY = ("mix.band_share_db.", "mix.level_range_db", "mix.side_minus_mid_db.high", "bpm", "relations.vocal_over_beat_kw_db", "relations.vocal_over_beat_200_5k_db",
        "mix.correlation", "mix.transient_ratio", "mix.lufs", "stems.vocals.band_share_db.high_mids")
 HABITS = {  # Brahima's known habits (my_fingerprint.md): metric, direction that's good
     "mix.band_share_db.high_mids": ("dark top end", +1),
@@ -119,8 +119,56 @@ def report(song: str = "", last: int = 30) -> dict:
             tally.setdefault(r["suggestion"], {}).setdefault(r["action"], 0)
             tally[r["suggestion"]][r["action"]] += 1
         out["suggestion_outcomes"] = tally
+        out["advice_scorecard"] = scorecard(all_rows)
     closer = [d for d in songs if "closer" in d]
     out["summary"] = (f"{len(checks)} checks across {len(by)} songs"
                       + (f"; {sum(d['closer'] for d in closer)} of {len(closer)} re-checked songs got closer to target"
                          if closer else "") + ".")
     return {"summary": out.pop("summary"), **out}
+
+
+def _binom_p(k: int, n: int) -> float:
+    """One-sided P(X >= k) for X ~ Binomial(n, 0.5)."""
+    from math import comb
+    return sum(comb(n, i) for i in range(k, n + 1)) / 2 ** n
+
+
+def scorecard(all_rows: list[dict]) -> list[dict]:
+    """Which advice works for this user. A 'win' = they used (or changed) the
+    advice and the song's next check came out closer to target than the check
+    before the advice. Lifecycle: candidate (< 8 tries), promoted (one-sided
+    binomial p < 0.05, e.g. 7 of 8), demoted (shrunk win rate < 45% or skipped
+    > 65% of the time), else probation."""
+    # log order is time order (append-only), so use positions, not timestamps
+    checks = [(i, r) for i, r in enumerate(all_rows)
+              if r.get("kind") in ("song", "targets") and r.get("score") is not None]
+    cards = {}
+    for j, o in enumerate(all_rows):
+        if o.get("kind") != "outcome":
+            continue
+        c = cards.setdefault(o["suggestion"], {"advice": o["suggestion"], "tries": 0, "wins": 0, "skipped": 0})
+        if o["action"] == "skipped":
+            c["skipped"] += 1
+            continue
+        before = [r for i, r in checks if r["song"] == o["song"] and i < j]
+        after = [r for i, r in checks if r["song"] == o["song"] and i > j]
+        if before and after:
+            c["tries"] += 1
+            c["wins"] += int(after[0]["score"] < before[-1]["score"])
+    out = []
+    for c in cards.values():
+        n, w = c["tries"], c["wins"]
+        shrunk = (w + 2) / (n + 4)  # Beta(2,2) prior
+        skip_rate = c["skipped"] / max(1, c["skipped"] + n)
+        if c["skipped"] + n >= 8 and skip_rate > 0.65:
+            status = "demoted"
+        elif n < 8:
+            status = "candidate"
+        elif _binom_p(w, n) < 0.05:
+            status = "promoted"
+        elif shrunk < 0.45:
+            status = "demoted"
+        else:
+            status = "probation"
+        out.append({**c, "win_rate": round(shrunk, 2), "status": status})
+    return sorted(out, key=lambda c: (-c["tries"], c["advice"]))

@@ -129,6 +129,12 @@ for i in range(5):
 r = server.check_vocal_take(take("close.wav", boom=0.15))
 check("mic-distance swing flagged vs own takes", any("closer to" in f for f in r["flags"]), r["flags"])
 check("voice harmonics not called room resonances", not any("Recurring" in f for f in r["flags"]), r["flags"])
+with open(os.path.join(os.environ["MIXBUDDY_HOME"], "vocal_chain.json"), "w") as fh:
+    json.dump({"summary": {"low_bass": {"chain_median_db": 1.0, "finished_rap_vocal_db": -15.5},
+                           "high_mids": {"chain_median_db": 7.0, "finished_rap_vocal_db": -10.0}}}, fh)
+r = server.check_vocal_take(take("chain.wav"))
+check("compares with the usual chain", "vs_your_usual_chain" in r and
+      r["vs_your_usual_chain"]["low_bass"]["your_chain_usually_db"] == 1.0, r.get("vs_your_usual_chain"))
 check("missing file", "error" in server.check_vocal_take(os.path.join(tmp, "nope.wav")))
 
 print(f"\n{passed} passed, {failed} failed")

@@ -39,6 +39,8 @@ import songs  # noqa: E402
 import takes  # noqa: E402
 import progress  # noqa: E402
 import eqfit  # noqa: E402
+import brief  # noqa: E402
+import ab  # noqa: E402
 
 mcp = FastMCP("audio-mixing-analyzer")
 
@@ -513,6 +515,10 @@ def compare_to_targets(
 
     Returns: summary, group used, metrics inside the range, and the ones
         outside it (farthest first) with value, normal_range and typical.
+        beat_aware: what songs built like this one (tempo, punch, 808,
+        width, and the beat's tone when beat_path is given) usually have,
+        and which metrics miss that by more than the model's typical error.
+        Prefer beat_aware over the plain range when they disagree.
     """
     t = targets.load_targets()
     if t is None:
@@ -526,7 +532,7 @@ def compare_to_targets(
         if p and not os.path.isfile(p):
             return {"error": f"File not found at {p}"}
     try:
-        metrics = targets.measure(mix_path, vocal_path, beat_path)
+        metrics = songs.measure_file(mix_path, vocal_path, beat_path)
     except Exception as exc:  # noqa: BLE001
         return {"error": f"Analysis failed: {exc}"}
     res = targets.check(metrics, t, group or "all", "master" if stage == "master" else "mix")
@@ -536,6 +542,12 @@ def compare_to_targets(
         f"{res['inside']} metrics in range, {len(res['outside'])} outside"
         + (f"; furthest: {top}." if top else ".")
     )
+    cond = _safe(targets.conditional_check, metrics, t, res["group"])
+    if cond:
+        res["beat_aware"] = cond
+        if cond["off"]:
+            res["summary"] += (" Beat-aware: " + ", ".join(
+                f"{r['metric'].split('.')[-1]} {r['side']} expected {r['expected']}" for r in cond["off"][:3]) + ".")
     gm = t["groups"][res["group"]]["metrics"]
     gap = {b: metrics[f"mix.band_share_db.{b}"] - gm[f"mix.band_share_db.{b}"]["p50"] for b in songs.BANDS
            if f"mix.band_share_db.{b}" in metrics and f"mix.band_share_db.{b}" in gm}
@@ -665,6 +677,70 @@ def progress_log(song: str = "", last: int = 30) -> dict:
         last: How many recent songs to include.
     """
     return progress.report(song, last)
+
+
+@mcp.tool()
+def session_brief(group: str = "genre:rap") -> dict:
+    """
+    Before a mixing session: the top 3 habits to watch, from the user's whole
+    bounce history (old bounces measured by MixBuddy Lab plus every bounce
+    MixBuddy has checked since). Each habit is measured against what songs
+    built like that bounce usually have, smoothed over recent bounces (EWMA),
+    with its trend, the date it shifted, and a first move. Lists improving
+    habits too, so they aren't over-corrected.
+
+    Use at the start of a session, or for "what should I focus on?".
+    """
+    try:
+        return brief.brief(group)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"Brief failed: {exc}"}
+
+
+@mcp.tool()
+def ab_compare(a_path: str, b_path: str, seconds: float = 20.0, start_s: float = -1.0) -> dict:
+    """
+    Make a blind, loudness-matched A/B of two bounces: the same stretch of
+    each, matched to within 0.2 LU, saved as X.wav and Y.wav in random order.
+    The user listens and then reports the pick with ab_pick.
+
+    Use for "which version is better?" so loudness and knowing which file is
+    which don't bias the answer.
+
+    Args:
+        a_path, b_path: The two bounces (same sample rate).
+        seconds: Clip length (default 20 s).
+        start_s: Where to start in seconds (default: the middle). Pick the hook
+            to compare hooks.
+    """
+    for p in (a_path, b_path):
+        if not os.path.isfile(p):
+            return {"error": f"File not found at {p}"}
+    try:
+        return ab.make(a_path, b_path, seconds, start_s)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"A/B failed: {exc}"}
+
+
+@mcp.tool()
+def ab_pick(pair: str, choice: str) -> dict:
+    """
+    Record the user's pick for a blind A/B made by ab_compare, reveal which
+    file was which, and return the updated ranking of all compared bounces
+    (Bradley-Terry) with the next most useful pair to compare.
+
+    Args:
+        pair: The pair id ab_compare returned.
+        choice: "X", "Y" or "same".
+    """
+    return ab.pick(pair, choice)
+
+
+@mcp.tool()
+def ab_ranking() -> dict:
+    """Ranking of every bounce compared blind so far (Bradley-Terry scores from
+    all picks), plus the next most useful pair to compare."""
+    return ab.ranking()
 
 
 @mcp.tool()
