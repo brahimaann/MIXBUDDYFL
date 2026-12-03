@@ -1,7 +1,7 @@
 """
 Session brief: the top 3 things to watch before a mixing session, from the
 user's bounce history (history.json from MixBuddy Lab: every old dated
-bounce) plus every bounce MixBuddy has checked since (progress.jsonl).
+bounce) plus every bounce MixBuddy has checked since (the event store).
 
 For each habit it looks at the beat-aware residual (value minus what songs
 built like that one usually have) when it can, so a run of bright afro
@@ -51,6 +51,15 @@ def history_path() -> str | None:
     return None
 
 
+def _change_points() -> dict:
+    """Regime changes per habit found by the lab (ruptures PELT) in history.json."""
+    hp = history_path()
+    if not hp:
+        return {}
+    with open(hp, encoding="utf-8") as fh:
+        return json.load(fh).get("change_points", {})
+
+
 def _series(t: dict | None):
     rows = []
     hp = history_path()
@@ -89,6 +98,7 @@ def brief(group: str = "genre:rap") -> dict:
         return {"summary": "Not enough bounce history yet (need about 12 bounces).", "bounces": len(rows)}
     g = ((t or {}).get("groups", {}).get(group) or {}).get("metrics", {})
     items = []
+    cpts = _change_points()
     for k, (name, good, fix) in HABITS.items():
         use_res = sum(k in r["res"] for r in rows) >= 12
         pts = [(r["date"], r["res"][k] if use_res else r["m"][k]) for r in rows
@@ -125,9 +135,14 @@ def brief(group: str = "genre:rap") -> dict:
                 "typical_miss_db": round(float(sd), 1), "trend_db": round(trend, 1),
                 "direction": "worse" if worsening > 0.3 else "better" if worsening < -0.3 else "steady",
                 "beat_aware": use_res, "bounces": len(v), "priority": round(float(score), 2), "first_move": fix}
-        sh = _shift(v, dates)
-        if sh:
-            item["shift"] = sh
+        cps = [c for c in cpts.get(k, []) if c["bounces_after"] >= 10]
+        if cps:  # every lasting shift the lab found, newest last
+            item["shifts"] = [{"date": c["date"], "change_db": round(c["after"] - c["before"], 1)} for c in cps]
+            item["shift"] = item["shifts"][-1]
+        else:
+            sh = _shift(v, dates)
+            if sh:
+                item["shift"] = sh
         items.append(item)
     items.sort(key=lambda x: -x["priority"])
     top = [i for i in items if i["priority"] > 0.4][:3]

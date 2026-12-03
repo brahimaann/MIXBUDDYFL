@@ -128,7 +128,8 @@ Map intent -> tool (call only what's relevant; don't run everything):
 | Match a reference | `compare_to_reference` |
 | Compare to typical songs in a genre (no single reference) | `compare_to_targets` (Brahima: `group="genre:rap"`, see `references/my_fingerprint.md`; narrower groups like `style:rap/street` exist). Its `beat_aware` block says what songs built like this one usually have; prefer it over the plain range when they disagree |
 | Compare to one sample song (any file, or a song name from their library) | `compare_to_song` (gives Parametric EQ 2 bands and the 5 closest library songs) |
-| Check a raw vocal take before mixing | `check_vocal_take` (flags + a starting chain for that take) |
+| Check a raw vocal take before mixing | `check_vocal_take` (flags + a starting chain for that take; room RT60 and level spread: fix room and riding before EQ/compression) |
+| Vocal vs beat, kick vs 808, hook vs verse on their own session | `check_buses` with the folder of an FL "Split mixer tracks" export (no Demucs bleed; prefer it over compare_to_targets with stems) |
 | "Am I getting better?" / how a song moved across bounces | `progress_log`; record what they did with advice via `log_suggestion_outcome` (its advice_scorecard promotes advice that keeps helping and demotes advice they skip) |
 | Start of a session / "what should I focus on?" | `session_brief` (top 3 habits from their whole bounce history, beat-aware, with trend and first move) |
 | "Which version is better?" | `ab_compare` (blind, loudness-matched X/Y), then `ab_pick`; `ab_ranking` for the running order |
@@ -295,3 +296,12 @@ If the MCP tools are not available, tell the user to add the server to their
 MCP config (see `references/setup.md`) and point them at
 `mix-buddy/mcp_server/server.py`. For a Claude Code CLI session specifically,
 the fastest path is `claude mcp add --scope user audio-mixing-analyzer -- python "<absolute path to>\mix-buddy\mcp_server\server.py"`, then start a new session.
+
+## Bus exports for check_buses
+
+Ask for a "Split mixer tracks" export (File > Export > Wave file, tick Split
+mixer tracks), then pass the folder. Brahima's usual mixer: 1 beat, 2 lead,
+3/4 doubles, 5 adlibs, 6 vox bus, 7 verb, 8 delay, 9 throw, 10 slap. For the
+kick vs 808 check the beat must be on separate kick and 808 inserts; a
+2-track beat only gives vocal vs beat. Read `files_used` back to the user so
+a wrong grouping is caught.

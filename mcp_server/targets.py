@@ -94,6 +94,7 @@ def _tolerance(key, t):
 
 
 LEVEL_SUFFIXES = (".lufs", ".true_peak_dbfs", ".crest_db")
+LOSSLESS_ONLY = (".true_peak_dbfs",)
 
 
 def check(metrics: dict, targets: dict, group: str = "all", stage: str = "mix") -> dict:
@@ -102,11 +103,14 @@ def check(metrics: dict, targets: dict, group: str = "all", stage: str = "mix") 
     groups = targets.get("groups", {})
     used = group if group in groups else "all"
     g = groups.get(used, {"n_songs": 0, "metrics": {}})
+    lossless = groups.get("source:lossless", {}).get("metrics", {})
     outside, inside = [], 0
     for k, v in metrics.items():
         if stage == "mix" and k.endswith(LEVEL_SUFFIXES):
             continue
         t = g["metrics"].get(k)
+        if t is None and k.endswith(LOSSLESS_ONLY):
+            t = lossless.get(k)  # true peak comes from lossless references only
         if not t:
             continue
         tol = _tolerance(k, t)
