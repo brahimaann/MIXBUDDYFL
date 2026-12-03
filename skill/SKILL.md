@@ -126,10 +126,12 @@ Map intent -> tool (call only what's relevant; don't run everything):
 | Width / phase / mono | `analyze_stereo_compatibility` |
 | Noise gate / expander / breath bleed | `analyze_noise_gate` |
 | Match a reference | `compare_to_reference` |
-| Compare to typical songs in a genre (no single reference) | `compare_to_targets` (Brahima: `group="genre:rap"`, see `references/my_fingerprint.md`; narrower groups like `style:rap/street` exist) |
+| Compare to typical songs in a genre (no single reference) | `compare_to_targets` (Brahima: `group="genre:rap"`, see `references/my_fingerprint.md`; narrower groups like `style:rap/street` exist). Its `beat_aware` block says what songs built like this one usually have; prefer it over the plain range when they disagree |
 | Compare to one sample song (any file, or a song name from their library) | `compare_to_song` (gives Parametric EQ 2 bands and the 5 closest library songs) |
 | Check a raw vocal take before mixing | `check_vocal_take` (flags + a starting chain for that take) |
-| "Am I getting better?" / how a song moved across bounces | `progress_log`; record what they did with advice via `log_suggestion_outcome` |
+| "Am I getting better?" / how a song moved across bounces | `progress_log`; record what they did with advice via `log_suggestion_outcome` (its advice_scorecard promotes advice that keeps helping and demotes advice they skip) |
+| Start of a session / "what should I focus on?" | `session_brief` (top 3 habits from their whole bounce history, beat-aware, with trend and first move) |
+| "Which version is better?" | `ab_compare` (blind, loudness-matched X/Y), then `ab_pick`; `ab_ranking` for the running order |
 | Recall project settings/history | `read_project_memory` |
 | Save project settings/history | `write_project_memory` |
 | Live FL connection check | `fl_status` |

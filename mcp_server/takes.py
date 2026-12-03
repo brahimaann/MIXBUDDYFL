@@ -118,6 +118,15 @@ def _history(n: int = 30) -> list[dict]:
         return [json.loads(l) for l in fh if l.strip()][-n:]
 
 
+def _vocal_chain() -> dict | None:
+    base = os.environ.get("MIXBUDDY_HOME") or os.path.join(os.path.expanduser("~"), ".mix-buddy")
+    p = os.path.join(base, "vocal_chain.json")
+    if not os.path.isfile(p):
+        return None
+    with open(p, encoding="utf-8") as fh:
+        return json.load(fh).get("summary")
+
+
 def check(path: str, finished: dict | None = None, log: bool = True) -> dict:
     """finished: targets group metrics for stems.vocals.band_share_db.*"""
     r = analyze(path)
@@ -168,6 +177,25 @@ def check(path: str, finished: dict | None = None, log: bool = True) -> dict:
         if len(recent) >= 5 and seen >= 0.4 * len(recent):
             flags.append(f"Recurring peak at ~{p['hz']} Hz (+{p['above_db']} dB, in {seen} of your last "
                          f"{len(recent)} takes): likely the room or mic, not your voice. Narrow cut 2-4 dB, Q ~6.")
+    # what the user's own chain usually does to a take (lab tools/vocal_chain.py)
+    vc = _vocal_chain()
+    if vc:
+        notes = {}
+        for b, word in (("high_mids", "2-6 kHz"), ("highs", "6 kHz+"), ("low_bass", "60-200 Hz")):
+            s = vc.get(b)
+            if not s or s.get("finished_rap_vocal_db") is None:
+                continue
+            need = s["finished_rap_vocal_db"] - bs[b]
+            usual = s["chain_median_db"]
+            notes[b] = {"needs_db": round(need, 1), "your_chain_usually_db": usual,
+                        "left_over_db": round(need - usual, 1)}
+            if abs(need - usual) >= 3:
+                more = need > usual
+                flags.append(f"{word}: this take needs {need:+.1f} dB to sound like a finished rap vocal; "
+                             f"your usual chain does {usual:+.1f} dB, so it will end up "
+                             f"{abs(need - usual):.1f} dB {'short' if more else 'over'}."
+                             + (" Cut more in 60-200 Hz than you normally do." if b == "low_bass" and not more else ""))
+        r["vs_your_usual_chain"] = notes
     # starting chain from this take
     f0 = r.get("f0_hz", {})
     hp = int(np.clip(0.75 * f0.get("low", 110), 70, 110)) if f0 else 90

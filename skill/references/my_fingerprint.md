@@ -56,6 +56,28 @@ the vocal bus, not on every vocal track.
 At the mic: a few cm further back and slightly off-axis, input peaks around
 -10 to -6 dBFS (28 of 635 old takes clipped).
 
+## What their chain actually does (measured)
+
+440 raw lead takes from 10 songs lined up with the Demucs vocal of the same
+song's bounce (`~/.mix-buddy/vocal_chain.json`, used by `check_vocal_take`).
+Change from raw take to finished vocal, per band (median, with song range):
+
+| Band | Chain adds | Finished vocal | Finished rap vocals | Verdict |
+|---|---|---|---|---|
+| sub (<60 Hz) | -16 dB (-22 to -11) | -44.5 | -39.3 | High-pass works |
+| 60-200 Hz | +1.5 dB (-5 to +7) | -9.8 | -15.5 | ~6 dB too much: the chain should cut here, not add |
+| 200-500 Hz | -0.8 dB | -4.2 | -5.8 | Slightly thick |
+| 500 Hz-2 kHz | 0 dB | -4.6 | -2.9 | Fine, a touch low |
+| 2-6 kHz | +7.1 dB (0 to +14) | -12.6 | -10.0 | ~2.5 dB short |
+| 6 kHz+ | +9.2 dB (+2 to +17) | -16.8 | -13.2 | ~3.5 dB short |
+
+So the brightening is real but not enough, and something in the chain (or
+saturation, or a low shelf) is adding 60-200 Hz. Part of that low band may be
+808 bleed in the Demucs split, so check by soloing the vocal bus first.
+Songs where the chain already lands close: IONFXKWU, keep going, KEEP GOING 2.
+Biggest misses: GOOOO, KEEPGOING3 (2-6 kHz ~7-8 dB short), Aint got none left
+(+7 dB at 60-200 Hz, no top boost).
+
 ## Voice and recording
 
 - Baritone rap voice: f0 about 125 Hz (108-134 within a take), adlibs ~180 Hz.

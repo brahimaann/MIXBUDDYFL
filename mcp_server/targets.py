@@ -76,7 +76,9 @@ def measure(mix_path: str, vocal_path: str = "", beat_path: str = "") -> dict:
     if beat_path:
         b, _ = _stereo_middle(beat_path)
         # The beat counts as "everything but the vocal" for the relations.
-        _, envs["other"] = lab_features.analyze_stem(b, fs, "other")
+        bsum, envs["other"] = lab_features.analyze_stem(b, fs, "other")
+        if not bsum.get("silent"):
+            metrics.update(_flatten({"band_share_db": bsum.get("band_share_db", {})}, "beat"))
     rel = lab_features.between_stems(envs)
     rel.pop("stem_vs_mix_db", None)  # only meaningful with all four stems
     metrics.update(_flatten(rel, "relations"))
@@ -124,3 +126,58 @@ def check(metrics: dict, targets: dict, group: str = "all", stage: str = "mix") 
     return {"group": used, "group_songs": g["n_songs"], "stage": stage,
             "inside": inside, "outside": outside,
             "available_groups": sorted(groups)}
+
+
+GENRE_OF = {"rap": "rap", "rnb-trapsoul": "rnb-trapsoul", "afro-dancehall": "afro-dancehall"}
+
+
+def _bpm_fold(bpm):
+    if not bpm:
+        return float("nan")
+    while bpm < 70:
+        bpm *= 2
+    while bpm >= 140:
+        bpm /= 2
+    return float(np.log2(bpm))
+
+
+def conditional_check(metrics: dict, t: dict, group: str = "all") -> dict | None:
+    """Beat-aware targets: what songs built like this one (tempo, punch, 808,
+    width, beat tone) usually have, from the lab's cross-validated model.
+    Only targets that beat the plain genre median in cross-validation are
+    stored, and only misses bigger than that model's typical error are flagged."""
+    cond = t.get("conditional") or {}
+    g = group.split(":", 1)[1].split("/")[0] if ":" in group else ""
+    a_vals = dict(metrics)
+    a_vals["bpm_fold"] = _bpm_fold(metrics.get("bpm", 0))
+    for gg in ("rap", "rnb-trapsoul", "afro-dancehall"):
+        a_vals[f"genre={gg}"] = float(g == gg)
+    out = {"checked": [], "off": [], "notes": []}
+    for name, model in cond.items():
+        if not isinstance(model, dict) or "anchors" not in model:
+            continue
+        a = np.array([a_vals.get(k, np.nan) for k in model["anchors"]], float)
+        if not np.isfinite(a).all():
+            continue
+        unusual = [k for k, (lo, hi) in model.get("anchor_range", {}).items()
+                   if not lo <= a_vals[k] <= hi]
+        if unusual:
+            out["notes"].append(f"{name} model: this song is unusual in {', '.join(unusual)}, "
+                                "so its expected values are less certain.")
+        for tk, e in model["targets"].items():
+            if "slopes" not in e or tk not in metrics:
+                continue
+            exp = e["intercept"] + float(np.dot(e["slopes"], a))
+            v = metrics[tk]
+            row = {"metric": tk, "value": round(v, 2), "expected": round(exp, 2), "sd": e["sd"],
+                   "model": name, "songs": model["n_songs"]}
+            out["checked"].append(row)
+            z = (v - exp) / e["sd"]
+            if abs(z) > 1.28:  # outside the middle 80%, like p10-p90
+                row["side"] = "above" if z > 0 else "below"
+                row["how_far"] = round(abs(z), 2)
+                out["off"].append(row)
+    if not out["checked"]:
+        return None
+    out["off"].sort(key=lambda r: -r["how_far"])
+    return out
