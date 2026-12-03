@@ -72,6 +72,7 @@ async def main():
                 "analyze_stereo_compatibility",
                 "analyze_noise_gate",
                 "compare_to_reference",
+                "compare_to_targets",
                 "read_project_memory",
                 "write_project_memory",
                 "fl_status",
