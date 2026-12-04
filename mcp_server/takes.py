@@ -15,6 +15,9 @@ import time
 import numpy as np
 import soundfile as sf
 
+import lab_features
+import room
+
 MB_BANDS = {"sub_bass": (20, 60), "low_bass": (60, 200), "low_mids": (200, 500),
             "mid_range": (500, 2000), "high_mids": (2000, 6000), "highs": (6000, 20000)}
 # Brahima's raw lead takes, 635 measured 2026-12 (my_fingerprint.md)
@@ -63,6 +66,15 @@ def analyze(path: str) -> dict:
     r["level_dbfs"] = round(float(np.percentile(rms[act], 50)), 1)
     r["noise_floor_dbfs"] = round(float(np.percentile(rms, 5)), 1)
     r["snr_db"] = round(r["level_dbfs"] - r["noise_floor_dbfs"], 1)
+    # one crest definition shared with the lab (100 ms windows), and how much
+    # the singing level moves (300 ms frames, voice-active only)
+    cst = lab_features.short_term_crest_db(m, sr)
+    spr = lab_features.level_spread_db(m, sr)
+    if cst is not None:
+        r["crest_st_db"] = round(cst, 1)
+    if spr is not None:
+        r["level_spread_db"] = round(spr, 1)
+    r["room"] = room.rt60(m, sr)
     sel = np.where(act)[0]
     if len(sel) > 1500:
         sel = sel[np.linspace(0, len(sel) - 1, 1500).astype(int)]
@@ -169,6 +181,17 @@ def check(path: str, finished: dict | None = None, log: bool = True) -> dict:
         r["vs_your_takes"] = {"low_bass_db": round(bs["low_bass"] - OWN_TAKES["low_bass"], 1),
                               "high_mids_db": round(bs["high_mids"] - OWN_TAKES["high_mids"], 1),
                               "baseline": "your 635 takes measured 2026-12"}
+    # room before tone: a roomy take needs fixing at the source, not more EQ
+    rf, sends = room.verdict(r.get("room", {}), (r.get("vs_your_takes") or {}).get("low_bass_db"))
+    flags.extend(rf)
+    if sends:
+        r["send_settings"] = sends
+    # level riding before compression
+    spr = r.get("level_spread_db")
+    if spr is not None and spr > 12:
+        flags.append(f"Level moves a lot ({spr} dB between quiet and loud lines). Ride it first: clip gain "
+                     "on the quiet/loud words, or volume automation through Fruity Balance, before the "
+                     "compressor. More ratio would only pump.")
     # recurring resonances
     recent = [{p["hz"] for p in h.get("resonances", [])} for h in hist[-10:]]
     for p in r.get("resonances", []):
@@ -199,6 +222,10 @@ def check(path: str, finished: dict | None = None, log: bool = True) -> dict:
     # starting chain from this take
     f0 = r.get("f0_hz", {})
     hp = int(np.clip(0.75 * f0.get("low", 110), 70, 110)) if f0 else 90
+    if spr is not None and spr > 12:
+        chain.append({"step": "Pre-level (clip gain or Fruity Balance automation)",
+                      "aim": f"bring the {spr} dB spread to about 6-8 dB",
+                      "why": "steady input lets the compressor work gently"})
     chain.append({"step": "High-pass (Parametric EQ 2 band 1)", "freq_hz": hp,
                   "why": f"just under your lowest note ({f0.get('low', '?')} Hz)"})
     t_lb = tgt("low_bass")
@@ -217,7 +244,9 @@ def check(path: str, finished: dict | None = None, log: bool = True) -> dict:
     r["starting_chain"] = chain
     if log:
         row = {k: r[k] for k in ("file", "level_dbfs", "peak_dbfs", "snr_db", "band_share_db",
-                                 "sibilance_peak_hz") if k in r}
+                                 "sibilance_peak_hz", "crest_st_db", "level_spread_db") if k in r}
+        if r.get("room", {}).get("rt60_s") is not None:
+            row["rt60_s"] = r["room"]["rt60_s"]
         row.update(time=time.strftime("%Y-%m-%dT%H:%M:%S"), resonances=r.get("resonances", []), f0=f0)
         with open(log_path(), "a", encoding="utf-8") as fh:
             fh.write(json.dumps(row) + "\n")

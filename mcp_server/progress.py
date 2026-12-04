@@ -1,7 +1,9 @@
 """
-Progress log: every comparison MixBuddy runs is appended to
-~/.mix-buddy/progress.jsonl (or $MIXBUDDY_HOME), so it can show how a song
-moved from bounce to bounce, and how mixes drift over weeks.
+Progress log: every comparison MixBuddy runs is stored in
+~/.mix-buddy/mixbuddy_events.db (SQLite, part of Python; or $MIXBUDDY_HOME),
+so it can show how a song moved from bounce to bounce, and how mixes drift
+over weeks. An older progress.jsonl is imported once on first use and left
+in place.
 
 Each row: time, song (from the file name), file, file time, what it was
 compared against, a score (mean distance from the target, lower is closer),
@@ -14,6 +16,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import sqlite3
 import time
 
 import numpy as np
@@ -28,10 +31,61 @@ HABITS = {  # Brahima's known habits (my_fingerprint.md): metric, direction that
 }
 
 
-def path() -> str:
+def _home() -> str:
     base = os.environ.get("MIXBUDDY_HOME") or os.path.join(os.path.expanduser("~"), ".mix-buddy")
     os.makedirs(base, exist_ok=True)
-    return os.path.join(base, "progress.jsonl")
+    return base
+
+
+def path() -> str:
+    """The event store (SQLite)."""
+    return os.path.join(_home(), "mixbuddy_events.db")
+
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS events (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  time TEXT NOT NULL,
+  kind TEXT NOT NULL,          -- song | targets | outcome
+  song TEXT,
+  action TEXT,                 -- outcomes: applied_exact | applied_modified | rejected
+  row TEXT NOT NULL            -- the full event as JSON
+);
+CREATE INDEX IF NOT EXISTS events_song ON events(song);
+CREATE INDEX IF NOT EXISTS events_kind ON events(kind);
+CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT);
+"""
+ACTION_NAMES = {"used": "applied_exact", "changed": "applied_modified", "skipped": "rejected"}
+
+
+def _db() -> sqlite3.Connection:
+    con = sqlite3.connect(path())
+    con.executescript(SCHEMA)
+    if not con.execute("SELECT 1 FROM meta WHERE k='jsonl_imported'").fetchone():
+        old = os.path.join(_home(), "progress.jsonl")
+        if os.path.exists(old):
+            with open(old, encoding="utf-8") as fh:
+                for line in fh:
+                    if line.strip():
+                        _insert(con, json.loads(line))
+        con.execute("INSERT OR REPLACE INTO meta VALUES ('jsonl_imported', ?)", (time.strftime("%Y-%m-%dT%H:%M:%S"),))
+        con.commit()
+    return con
+
+
+def _insert(con, row: dict) -> None:
+    con.execute("INSERT INTO events(time, kind, song, action, row) VALUES (?,?,?,?,?)",
+                (row.get("time", ""), row.get("kind", ""), row.get("song"),
+                 ACTION_NAMES.get(row.get("action"), row.get("action")), json.dumps(row, ensure_ascii=False)))
+
+
+def _append(row: dict) -> None:
+    con = _db()
+    try:
+        with con:
+            _insert(con, row)
+    finally:
+        con.close()
 
 
 def song_name(file_path: str) -> str:
@@ -52,25 +106,23 @@ def record(kind: str, file_path: str, against: str, metrics: dict, score: float 
            "metrics": {k: round(v, 2) for k, v in metrics.items() if k.startswith(KEY)}}
     if suggestions:
         row["suggested"] = suggestions
-    with open(path(), "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    _append(row)
     return row
 
 
 def outcome(song: str, suggestion: str, action: str, note: str = "") -> dict:
     row = {"time": time.strftime("%Y-%m-%dT%H:%M:%S"), "kind": "outcome", "song": song_name(song) if "." in song else song.lower(),
            "suggestion": suggestion, "action": action, "note": note}
-    with open(path(), "a", encoding="utf-8") as fh:
-        fh.write(json.dumps(row, ensure_ascii=False) + "\n")
+    _append(row)
     return row
 
 
 def rows() -> list[dict]:
-    p = path()
-    if not os.path.exists(p):
-        return []
-    with open(p, encoding="utf-8") as fh:
-        return [json.loads(l) for l in fh if l.strip()]
+    con = _db()
+    try:
+        return [json.loads(r[0]) for r in con.execute("SELECT row FROM events ORDER BY id")]
+    finally:
+        con.close()
 
 
 def report(song: str = "", last: int = 30) -> dict:

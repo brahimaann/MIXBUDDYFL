@@ -75,6 +75,7 @@ async def main():
                 "compare_to_targets",
                 "compare_to_song",
                 "check_vocal_take",
+                "check_buses",
                 "progress_log",
                 "log_suggestion_outcome",
                 "session_brief",

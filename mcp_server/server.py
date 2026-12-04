@@ -41,6 +41,7 @@ import progress  # noqa: E402
 import eqfit  # noqa: E402
 import brief  # noqa: E402
 import ab  # noqa: E402
+import buses  # noqa: E402
 
 mcp = FastMCP("audio-mixing-analyzer")
 
@@ -488,6 +489,31 @@ def compare_to_reference(
     }
 
 
+def _hook_lift(mix_path: str, t: dict, group: str) -> dict | None:
+    """Whole-song hook vs verse, against the genre's range (lab sections.*)."""
+    a = dsp.load_audio(mix_path)
+    x = a.samples if a.samples.ndim > 1 else np.stack([a.samples, a.samples], axis=1)
+    x = x[:, :2]
+    if len(x) < 45 * a.sample_rate:
+        return None
+    _, env = targets.lab_features.analyze_stem(x, a.sample_rate, "mix")
+    sec = targets.lab_features.sections(env, targets.lab_features.rough_bpm(x.mean(axis=1), a.sample_rate))
+    hv = sec.get("hook_minus_verse")
+    if not hv or not sec.get("confident"):
+        return {"note": "Couldn't tell hook from verse with confidence."}
+    out = {"hook_minus_verse": hv,
+           "parts": [(s["part"], s["start_s"], s["end_s"]) for s in sec["sections"]]}
+    g = (t["groups"].get(group) or {}).get("metrics", {})
+    tl = g.get("sections.hook_minus_verse.lufs_st_db")
+    if tl:
+        out["typical_lift_lu"] = tl["p50"]
+        out["normal_range_lu"] = [tl["p10"], tl["p90"]]
+        if hv["lufs_st_db"] < tl["p10"]:
+            out["flag"] = (f"Hook barely lifts: {hv['lufs_st_db']:+.1f} LU over the verse vs {tl['p50']:+.1f} "
+                           "typical in the genre. Add a layer or widen the hook, or pull the verse beat down.")
+    return out
+
+
 @mcp.tool()
 def compare_to_targets(
     mix_path: str, vocal_path: str = "", beat_path: str = "", group: str = "",
@@ -548,6 +574,11 @@ def compare_to_targets(
         if cond["off"]:
             res["summary"] += (" Beat-aware: " + ", ".join(
                 f"{r['metric'].split('.')[-1]} {r['side']} expected {r['expected']}" for r in cond["off"][:3]) + ".")
+    sec = _safe(_hook_lift, mix_path, t, res["group"])
+    if sec:
+        res["sections"] = sec
+        if sec.get("flag"):
+            res["summary"] += " " + sec["flag"]
     gm = t["groups"][res["group"]]["metrics"]
     gap = {b: metrics[f"mix.band_share_db.{b}"] - gm[f"mix.band_share_db.{b}"]["p50"] for b in songs.BANDS
            if f"mix.band_share_db.{b}" in metrics and f"mix.band_share_db.{b}" in gm}
@@ -641,6 +672,11 @@ def check_vocal_take(file_path: str, group: str = "genre:rap") -> dict:
     dark or boomy tone (vs finished vocals in the genre), mic-distance swings
     and recurring room resonances (vs the user's earlier takes), sibilance
     frequency and pitch, plus a starting vocal chain for this take.
+    Also measures the room (blind RT60 from phrase endings; a low band that
+    rings longer than the mids = room mode, extra lows without ringing = mic
+    proximity) and how much the singing level moves (level_spread_db; over
+    ~12 dB means ride it with clip gain before compressing). Room problems
+    come first: fix them before prescribing EQ.
 
     Use this when the user records a new take or asks "is this take good?".
     Each checked take is remembered, so later checks can spot changes.
@@ -662,6 +698,47 @@ def check_vocal_take(file_path: str, group: str = "genre:rap") -> dict:
         return takes.check(file_path, fin)
     except Exception as exc:  # noqa: BLE001
         return {"error": f"Analysis failed: {exc}"}
+
+
+@mcp.tool()
+def check_buses(folder: str = "", vocal: str = "", beat: str = "", kick: str = "", bass808: str = "",
+                adlibs: str = "", mix: str = "", group: str = "genre:rap") -> dict:
+    """
+    Check a mix from clean FL Studio bus exports instead of a stereo bounce:
+    no stem separation, so no 808 bleed in the vocal numbers.
+
+    Ask the user to export with File > Export > Wave file and "Split mixer
+    tracks" ticked, then pass the export folder. Inserts are grouped by name
+    (vox bus / lead / adlibs / verb+delay returns -> vocal, kick, 808/bass,
+    beat/inst/drums -> beat, master -> mix); files_used shows the guess. Or
+    pass files directly (several files per group: separate with "|").
+
+    Two stages: inside groups (kick vs 808 ownership and collisions, ad-libs
+    vs lead), then vocal bus vs beat bus (level, masking only while the vocal
+    plays, dynamic-EQ targets for the beat keyed from the vocal), plus hook vs
+    verse lift (loudness, width, vocal margin at 2-6 kHz).
+    """
+    def split(x):
+        return [p.strip() for p in x.split("|") if p.strip()]
+    if folder:
+        if not os.path.isdir(folder):
+            return {"error": f"Folder not found: {folder}"}
+        g = buses.guess_groups(folder)
+    else:
+        g = {"vocal": split(vocal), "beat": split(beat), "kick": split(kick), "bass808": split(bass808),
+             "adlibs": split(adlibs), "mix": split(mix)}
+    missing = [p for v in g.values() for p in v if p and not os.path.isfile(p)]
+    if missing and not folder:
+        return {"error": f"File not found: {missing[0]}"}
+    t = targets.load_targets()
+    rt = None
+    if t:
+        gg = t["groups"].get(group) or t["groups"].get("all")
+        rt = gg["metrics"]
+    try:
+        return buses.check(g, rt)
+    except Exception as exc:  # noqa: BLE001
+        return {"error": f"Bus check failed: {exc}"}
 
 
 @mcp.tool()

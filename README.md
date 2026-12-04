@@ -56,10 +56,11 @@ default; pass `include` to expand detail (e.g. `include="bands,resonances"`).
 | `compare_to_reference` | Loudness + spectral diff vs a reference |
 | `compare_to_targets` | Mix (and vocal/beat) vs normal ranges from [MixBuddy Lab](https://github.com/brahimaann/mixbuddy-lab)'s `targets.json`, with Parametric EQ 2 bands for the gap |
 | `compare_to_song` | Mix vs one sample song (any file, or a song name from the lab's `library.json`), plus the closest library songs by tempo/punch/808/width |
-| `check_vocal_take` | Raw take check: clipping, noise, dark/boomy tone, mic-distance swings, recurring room resonances, de-esser frequency, starting chain |
-| `session_brief` | Top 3 habits to watch before a session, from the whole bounce history (lab `history.json` + progress log), beat-aware, EWMA-smoothed, with shift date |
+| `check_vocal_take` | Raw take check: clipping, noise, dark/boomy tone, mic-distance swings, recurring room resonances, blind room RT60 (room mode vs mic proximity), level spread (pre-level before compressing), de-esser frequency, starting chain |
+| `check_buses` | Two-stage check from an FL "Split mixer tracks" export: kick vs 808 and ad-libs vs lead, then vocal bus vs beat bus (masking only while the vocal plays, dynamic-EQ targets for the beat), hook vs verse lift |
+| `session_brief` | Top 3 habits to watch before a session, from the whole bounce history (lab `history.json` + event store), beat-aware, EWMA-smoothed, with every shift date the lab found |
 | `ab_compare` / `ab_pick` / `ab_ranking` | Blind loudness-matched A/B of two bounces, picks, Bradley-Terry ranking and the next most useful pair |
-| `progress_log` / `log_suggestion_outcome` | Every comparison is saved to `~/.mix-buddy/progress.jsonl`: per-song first vs latest bounce, habit trends, which advice got used |
+| `progress_log` / `log_suggestion_outcome` | Every comparison is saved to `~/.mix-buddy/mixbuddy_events.db` (SQLite; an old progress.jsonl is imported once): per-song first vs latest bounce, habit trends, which advice got used |
 | `read_project_memory` | Recall stored project context |
 | `write_project_memory` | Persist project context (read-then-replace) |
 | `fl_status` | Live FL Studio connection check |
