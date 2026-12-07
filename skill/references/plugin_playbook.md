@@ -5,7 +5,9 @@ plugin to reach for, where it goes, a sourced starting point, and what it costs
 in CPU** on Brahima's laptop (ASUS VivoBook, FL Studio on Windows).
 
 Rules for using this file:
-- Recommend only plugins listed here; they are the ones installed.
+- Recommend only plugins listed here; they are the ones installed (checked
+  against Brahima's FL plugin scan of 2026-12-06; Waves plugins load through
+  WaveShell and are not itemised in that scan).
 - Starting points are starting points. Set by ear and by meter, then confirm
   with MixBuddy's tools (`compare_to_targets`, `check_vocal_take`, A/B).
 - Every number has a source tag like [S3]; sources are at the bottom. Where no
@@ -42,9 +44,11 @@ Rules for using this file:
 |---|---|---|---|
 | Surgical cut, high-pass, dynamic band | Pro-Q 4 | bx_dynEQ, Fruity Parametric EQ 2 | Very low CPU even with many bands [S1] |
 | Musical tone, broad boosts | bx_console SSL 4000 E EQ, bx_2098 | Pro-Q 4 | Colour plus EQ in one strip |
-| Catch vocal peaks fast | CLA-76 | Pro-C 3 (Punch/Clean) | FET 1176-style, fast attack [S16] |
-| Smooth/level the vocal | Tube-Tech CL 1B, bx_opto | Pro-C 3 Vocal or Opto | Program-dependent opto behaviour [S12][S20] |
-| Bus glue | bx_glue, Pro-C 3 Bus | bx_console bus comp | |
+| Catch vocal peaks fast | CLA-76 | T-RackS Black 76, Pro-C 3 (Punch/Clean) | FET 1176-style, fast attack [S16][S50] |
+| Smooth/level the vocal | Tube-Tech CL 1B, bx_opto | T-RackS White 2A, Pro-C 3 Vocal or Opto | Program-dependent opto behaviour [S12][S20][S49] |
+| Bus glue | bx_glue, Pro-C 3 Bus | bx_townhouse Buss Compressor, T-RackS Bus Compressor | |
+| Fine pitch/timing edits | Melodyne (no ARA in FL: transfer the audio) | Auto-Tune Pro Graph Mode | Note-level editing |
+| 808 sub weight | bx_subsynth | Ozone Bass Control, T-RackS Bass One | Subharmonic synth [S53] |
 | De-ess | Pro-DS (Single Vocal) | soothe2, bx_dynEQ | Built to split sibilance from non-sibilance [S4] |
 | Harshness/resonances | soothe2 | Pro-Q 4 dynamic band | Dynamic resonance removal [S9] |
 | Carve beat for vocal | Trackspacer on beat, keyed by vocal | Pro-Q 4 dynamic band keyed, bx_dynEQ inverse | 32-band inverse sidechain EQ [S11] |
@@ -315,7 +319,7 @@ Rules for using this file:
   shaper to duck a pad or beat under the vocal, or for 808/kick ducking.
 - Filterverse: creative filter. No sourced settings.
 
-### Nuro Xvox / Xvox Pro
+### Nuro Xvox / Xvox Pro (not in the 2026-12-06 scan; confirm it is installed)
 - One-plugin vocal chain: Dynamics (7 modes), Tone (7), Space (14), SFX (11),
   gate, filters, reverb/delay ducking [S44]. Claims high CPU efficiency [S44].
   Use for quick demos or when the PC struggles; for final mixes the separate
@@ -350,7 +354,90 @@ Rules for using this file:
 - Sound sources and filters, not mix tools. Render MIDI parts to audio once
   the sound is chosen to free CPU (FL Consolidate [S27]).
 
-## 11. Genre chains that real engineers used
+## 11. Also installed (from the 2026-12-06 scan)
+
+### IK Multimedia T-RackS 6 (MAX set: ~60 modules)
+- The **T-RackS 6** plugin is a shell that holds a whole chain in one FL insert
+  slot, with preset chains for mixing; each module also loads on its own.
+  Dynamics need a header button turned on before sidechain works [S48].
+- **Vocal/peak dynamics:** Black 76 (1176 LN rev. E style FET; all-buttons-in
+  for room/parallel smash) [S50]; White 2A (all-tube optical leveller with a
+  T4A cell, LA-2A style; vocals, bass, gentle bus levelling) [S49]; VC-670
+  (Fairchild-style tube), Dyna-Mu (American tube vari-mu), Opto Comp, Bus
+  Compressor, Comprexxor (8 ratio curves + saturation), Precision
+  Comp-Limiter, De Esser [S51]. Use Black 76 > White 2A as the same
+  1176-into-LA-2A pair as CLA-76 > CL 1B, when Waves is not wanted.
+- **Joe Chiccarelli Vocal Strip:** HPF 20-250 Hz, de-esser (6.4 or 7.6 kHz),
+  three parallel compressors (Main 1176, Retro Fairchild 670, Heavy UA 176) on
+  one Amount knob each, Body/Presence/Air EQ, plate/chamber reverb and tape/
+  ping-pong echo, Drive/Colour. If the GR meters don't move, raise input
+  first; use Drive sparingly to thicken thin voices [S52]. A fast one-slot
+  alternative to a 5-plugin chain on a weak CPU day; mute its reverb/echo when
+  sends handle space.
+- **EQ:** EQ-73 / EQ-81 (British console EQs), EQ-PA (3-band), EQ-PB (4-band,
+  two overlapping mids, good on vocals), EQ-PG (10-band graphic), EQP-1A
+  (Pultec-style), EQual, Linear Phase EQ, Master EQ-432 [S51][S54].
+- **Strips/all-in-one:** Channel Strip X (6-band EQ, compressor, de-esser,
+  API preamp toggle, Mono Maker for lows, Transient Recover), British Channel,
+  White Channel, ONE [S48][S55].
+- **Low end:** Bass One (EQ, compression, distortion for bass/808 and
+  drum-and-bass buses) [S55].
+- **Colour:** Saturator X (tube/tape/transformer), Lo-Fi Punch (bit-crush,
+  noise, wow/flutter, +/-5 st pitch), Tape Machine 24/80/99/440, TASCAM 388,
+  PORTA ONE, TEAC decks [S51][S55].
+- **Space:** Sunset Sound and FAME studio reverbs (real rooms, plates,
+  chambers), The Farm Stone Room, CSR Hall/Plate/Room/Inverse, Dual Spring,
+  Prism Reverb, Delay Lab (mono/stereo/ping-pong, doubling, gate on the
+  wet), Tape Echo, Space Delay (Space Echo style) [S51][S55].
+- **Mastering:** Stealth Limiter (transparent, inter-sample peak limiting:
+  set ceiling, then input) [S56], Brickwall Limiter, Classic Clipper, Quad
+  Limiter, Master Match X (matches EQ/comp/limiting to 24 genre targets or up
+  to 3 of your references; its Linear Phase switch costs more CPU) [S55].
+- **CPU:** no source gives figures. Measure in FL before stacking many T-RackS
+  modules; prefer one shell instance with the chain inside over many inserts.
+
+### More Plugin Alliance (bx_)
+- bx_refinement: tames harsh highs and adds presence; bx_subsynth: dbx
+  120XP-style subharmonic synth for 808 weight; bx_boom: 2-knob kick punch;
+  bx_townhouse Buss Compressor: SSL-style bus comp made to pair with bx_console
+  SSL E/G; bx_masterdesk (Classic/Pro/True Peak): one-screen mastering desk;
+  bx_XL V2: M/S mastering limiter; bx_saturator V2: multiband M/S saturation;
+  bx_stereomaker: mono to stereo; bx_digital V3: M/S EQ; bx_hybrid V2:
+  11-band EQ; bx_cleansweep: HP/LP filters; bx_control V2: M/S monitoring;
+  bx_rooMS: low-CPU M/S reverb; bx_panEQ: EQ per stereo position [S53].
+  Also present: bx_console SSL 4000 G, SSL 9000 J, AMEK 200/9099, Focusrite
+  SC, N; bx_enhancer, bx_solo, bx_subfilter, bx_meter, bx_crispytuner/scale,
+  guitar amps and pedals (not mix-critical; no sourced settings).
+- **Fit for Brahima:** bx_subsynth answers the "light deep sub" habit in
+  `my_fingerprint.md`; bx_refinement is a lighter alternative to soothe2 for
+  top-end harshness; bx_rooMS is a cheap ambience send.
+
+### More Antares
+- Auto-Tune Vocal Compressor, Vocal EQ, SoundSoap (noise cleanup), Slice,
+  Vocodist, Mic Mod, AVOX Articulator/Aspire/Choir/Duo/Mutator/Punch/Sybil
+  (de-esser)/Throat/Warm, Harmony Engine 4x [S57]. No sourced settings beyond
+  section 3; prefer FabFilter/T-RackS for EQ and compression and use these for
+  effects (Duo doubling, Choir stacks, Throat character).
+
+### Celemony Melodyne
+- Note-level pitch, timing and formant editing. FL Studio does not support ARA
+  (users are still requesting it on Image-Line's forum [S58]), so load
+  Melodyne as an insert and transfer the audio, then render. Rod Wave's
+  engineer uses it on one or two notes, never the whole take [S23].
+
+### Ozone 12 individual modules, LANDR Mastering Pro, others
+- Every Ozone 12 module also loads on its own (Bass Control, Clarity, Dynamic
+  EQ, Dynamics, Equalizer, Exciter, Imager, Impact, Low End Focus, Master
+  Rebalance, Match EQ, Maximizer, Spectral Shaper, Stabilizer, Stem EQ,
+  Unlimiter, Vintage x4). Loading one module is lighter than the whole suite
+  (est.).
+- LANDR Mastering Pro: AI master with styles, loudness, EQ, presence,
+  de-esser, width, dynamics, gain match [S59]. Use as a quick reference master
+  to compare with Brahima's own chain, not as the final word.
+- dearVR MONITOR: headphone room simulation for checking mixes. ZENOLOGY:
+  synth. MixBuddy Tap: MixBuddy's own capture plugin.
+
+## 12. Genre chains that real engineers used
 
 These are documented chains, mapped to Brahima's plugins. Use them as shape,
 not as copy-paste: each was built for a different voice.
@@ -433,3 +520,15 @@ Pro-C 3 3:1 > Pro-DS; EchoBoy sends; Valhalla plate 0.8-1.5 s; Harmony Engine
 - [S45] Plugin Alliance bx_limiter True Peak: https://www.plugin-alliance.com/en/products/bx_limiter_true_peak.html
 - [S46] iZotope, What's new in Ozone 12: https://www.izotope.com/community/blog/ozone-12
 - [S47] Production Expert, 5 greedy plug-ins: https://www.production-expert.com/production-expert-1/2018/2/21/5-greedy-plug-ins-that-use-a-lot-of-my-cpu-power
+- [S48] Sound On Sound, T-RackS 6 review: https://www.soundonsound.com/reviews/ik-multimedia-t-racks-6
+- [S49] IK Multimedia, White 2A: https://www.ikmultimedia.com/products/trwhite2a
+- [S50] IK Multimedia, Black 76: https://www.ikmultimedia.com/products/trblack76/index.php?p=info
+- [S51] Plugin Boutique, T-RackS 6 MAX contents: https://www.pluginboutique.com/products/13064-T-RackS-6-MAX
+- [S52] Sound On Sound, Joe Chiccarelli Vocal Strip review: https://www.soundonsound.com/reviews/ik-multimedia-joe-chiccarelli-vocal-strip
+- [S53] Making A Scene, Plugin Alliance Mega Bundle review: https://www.makingascene.org/plugin-alliance-mega-bundle-review/
+- [S54] Guitar World, T-RackS American EQs: https://www.guitarworld.com/news/ik-multimedias-t-racks-custom-shop-adds-three-classic-american-eqs
+- [S55] Mix, T-RackS 6 real-world review: https://www.mixonline.com/technology/reviews/plug-ins/ik-multimedia-t-racks-6-a-mix-real-world-review
+- [S56] Sweetwater, Stealth Limiter: https://www.sweetwater.com/store/detail/TRCSSTL--ik-multimedia-t-racks-stealth-limiter-plug-in
+- [S57] Brahima's FL Studio plugin scan, 2026-12-06 (names only)
+- [S58] Image-Line forum, ARA2 support request: https://forum.image-line.com/viewtopic.php?p=2083384
+- [S59] LANDR Mastering Plugin PRO: https://www.landr.com/mastering-plugin/
