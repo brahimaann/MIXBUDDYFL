@@ -249,6 +249,9 @@ Structure the answer:
 | `references/static_mix_workflow.md` | **Process before plugins**: gain staging, building a balance from one element, passes and punch lists, automation rules, referencing. |
 | `references/stereo_and_space.md` | Panning strategy, making mono sources wide (Haas/short-delay), reverb and delay send architecture. |
 | `references/plugin_notes.md` | How to read each plugin the user owns: knob directions, units, what bare numbers and modes mean. Attached automatically to `fl_get_plugin_params`. |
+| `references/plugin_playbook.md` | Which of Brahima's installed plugins to reach for, where it goes in the chain, sourced starting settings, CPU cost on their laptop, and documented rap / R&B / afro vocal chains mapped to their plugins. Read it before recommending a plugin or chain. |
+| `references/plugins_tracks6.md` | Verified T-RackS 6 MAX module facts (model, controls, CPU, latency, character, sourced starting points) plus quick picks. |
+| `references/plugins_bx.md` | Verified Plugin Alliance bx_ facts, same format, plus quick picks. |
 | `references/gating_and_expansion.md` | Gate/expander theory and the breath-bleed diagnostic order (release first, then range/ratio, then sidechain filter, threshold last). |
 | `references/my_fingerprint.md` | Brahima's starting vocal chain, and their own mix habits measured from 389 old bounces and 635 raw takes vs their rap crate: dark top end, crowded 60-200 Hz, vocal ~2 dB low, voice and mic profile. Read it before diagnosing their mixes, and use `genre:rap` as the default `compare_to_targets` group. |
 
