@@ -2,7 +2,12 @@
 
 `plugin_notes.md` says how to read a plugin's knobs. This file says **which
 plugin to reach for, where it goes, a sourced starting point, and what it costs
-in CPU** on Brahima's laptop (ASUS VivoBook, FL Studio on Windows).
+in CPU** on Brahima's laptop (ASUS VivoBook, AMD Ryzen 7 3700U 4 cores/8
+threads, 12 GB RAM, FL Studio 2025 on Windows).
+
+Deep per-plugin facts live in two companion files: `plugins_tracks6.md`
+(T-RackS 6 MAX) and `plugins_bx.md` (Plugin Alliance bx_). Read them before
+giving settings for those plugins.
 
 Rules for using this file:
 - Recommend only plugins listed here; they are the ones installed (checked
@@ -32,7 +37,14 @@ Rules for using this file:
 6. Ozone 12 modules with stem separation (Stem EQ, Master Rebalance, Stem
    Focus) are AI-heavy and add latency (Stem EQ ~85 ms measured [S22]). Use
    them on the master at the end, or on a print, not while tracking.
-7. FL settings: turn on Smart Disable for all plugins (Tools > Macros), but
+7. Known CPU facts for the big suites: T-RackS tape machines are heavy (one
+   instance takes a fair chunk of a thread [SOS]); users also flag Classic
+   Clipper, EQ-81, Space Delay, Tape Echo and Quad Saturator; Comprexxor uses
+   more than Black 76/White 2A; CSR reverbs are negligible. bx_console strips
+   measured ~4% of a core each (bx_console N reported light across 30 tracks);
+   bx_rooMS is "extremely low CPU". Details and sources in the two companion
+   files. No source gives per-plugin latency for T-RackS or most bx_ plugins.
+8. FL settings: turn on Smart Disable for all plugins (Tools > Macros), but
    exclude long-tail reverbs/delays if they cut off; keep the buffer at 10 ms
    (441 samples) or more; enable multithreaded processing; avoid "Make
    bridged" (each bridged plugin costs ~2% CPU); consolidate heavy patterns
@@ -356,61 +368,21 @@ Rules for using this file:
 
 ## 11. Also installed (from the 2026-12-06 scan)
 
-### IK Multimedia T-RackS 6 (MAX set: ~60 modules)
-- The **T-RackS 6** plugin is a shell that holds a whole chain in one FL insert
-  slot, with preset chains for mixing; each module also loads on its own.
-  Dynamics need a header button turned on before sidechain works [S48].
-- **Vocal/peak dynamics:** Black 76 (1176 LN rev. E style FET; all-buttons-in
-  for room/parallel smash) [S50]; White 2A (all-tube optical leveller with a
-  T4A cell, LA-2A style; vocals, bass, gentle bus levelling) [S49]; VC-670
-  (Fairchild-style tube), Dyna-Mu (American tube vari-mu), Opto Comp, Bus
-  Compressor, Comprexxor (8 ratio curves + saturation), Precision
-  Comp-Limiter, De Esser [S51]. Use Black 76 > White 2A as the same
-  1176-into-LA-2A pair as CLA-76 > CL 1B, when Waves is not wanted.
+### IK Multimedia T-RackS 6 MAX and Plugin Alliance bx_
+- Full verified notes: `plugins_tracks6.md` and `plugins_bx.md` (each starts
+  with "Quick picks for Brahima").
+- The **T-RackS 6** plugin hosts a whole chain (up to 16 modules) in one FL
+  insert; every compressor has sidechain, switched on by a header button [S48].
 - **Joe Chiccarelli Vocal Strip:** HPF 20-250 Hz, de-esser (6.4 or 7.6 kHz),
-  three parallel compressors (Main 1176, Retro Fairchild 670, Heavy UA 176) on
-  one Amount knob each, Body/Presence/Air EQ, plate/chamber reverb and tape/
-  ping-pong echo, Drive/Colour. If the GR meters don't move, raise input
-  first; use Drive sparingly to thicken thin voices [S52]. A fast one-slot
-  alternative to a 5-plugin chain on a weak CPU day; mute its reverb/echo when
-  sends handle space.
-- **EQ:** EQ-73 / EQ-81 (British console EQs), EQ-PA (3-band), EQ-PB (4-band,
-  two overlapping mids, good on vocals), EQ-PG (10-band graphic), EQP-1A
-  (Pultec-style), EQual, Linear Phase EQ, Master EQ-432 [S51][S54].
-- **Strips/all-in-one:** Channel Strip X (6-band EQ, compressor, de-esser,
-  API preamp toggle, Mono Maker for lows, Transient Recover), British Channel,
-  White Channel, ONE [S48][S55].
-- **Low end:** Bass One (EQ, compression, distortion for bass/808 and
-  drum-and-bass buses) [S55].
-- **Colour:** Saturator X (tube/tape/transformer), Lo-Fi Punch (bit-crush,
-  noise, wow/flutter, +/-5 st pitch), Tape Machine 24/80/99/440, TASCAM 388,
-  PORTA ONE, TEAC decks [S51][S55].
-- **Space:** Sunset Sound and FAME studio reverbs (real rooms, plates,
-  chambers), The Farm Stone Room, CSR Hall/Plate/Room/Inverse, Dual Spring,
-  Prism Reverb, Delay Lab (mono/stereo/ping-pong, doubling, gate on the
-  wet), Tape Echo, Space Delay (Space Echo style) [S51][S55].
-- **Mastering:** Stealth Limiter (transparent, inter-sample peak limiting:
-  set ceiling, then input) [S56], Brickwall Limiter, Classic Clipper, Quad
-  Limiter, Master Match X (matches EQ/comp/limiting to 24 genre targets or up
-  to 3 of your references; its Linear Phase switch costs more CPU) [S55].
-- **CPU:** no source gives figures. Measure in FL before stacking many T-RackS
-  modules; prefer one shell instance with the chain inside over many inserts.
-
-### More Plugin Alliance (bx_)
-- bx_refinement: tames harsh highs and adds presence; bx_subsynth: dbx
-  120XP-style subharmonic synth for 808 weight; bx_boom: 2-knob kick punch;
-  bx_townhouse Buss Compressor: SSL-style bus comp made to pair with bx_console
-  SSL E/G; bx_masterdesk (Classic/Pro/True Peak): one-screen mastering desk;
-  bx_XL V2: M/S mastering limiter; bx_saturator V2: multiband M/S saturation;
-  bx_stereomaker: mono to stereo; bx_digital V3: M/S EQ; bx_hybrid V2:
-  11-band EQ; bx_cleansweep: HP/LP filters; bx_control V2: M/S monitoring;
-  bx_rooMS: low-CPU M/S reverb; bx_panEQ: EQ per stereo position [S53].
-  Also present: bx_console SSL 4000 G, SSL 9000 J, AMEK 200/9099, Focusrite
-  SC, N; bx_enhancer, bx_solo, bx_subfilter, bx_meter, bx_crispytuner/scale,
-  guitar amps and pedals (not mix-critical; no sourced settings).
-- **Fit for Brahima:** bx_subsynth answers the "light deep sub" habit in
-  `my_fingerprint.md`; bx_refinement is a lighter alternative to soothe2 for
-  top-end harshness; bx_rooMS is a cheap ambience send.
+  three parallel compressors (Main 1176, Retro Fairchild 670, Heavy UA 176)
+  on one Amount knob each, Body/Presence/Air EQ, plate/chamber reverb and
+  tape/ping-pong echo, Drive/Colour [S52]. Chiccarelli keeps Main on all song
+  and adds Retro on choruses; Presence at 3 or 5 kHz. If the GR meters don't
+  move, raise input first. Mute its reverb/echo when sends handle space.
+- **Fit for Brahima's habits** (`my_fingerprint.md`): bx_subsynth for the
+  light deep sub; bx_subfilter or EQP-1A for 808 mud; bx_refinement for
+  harsh highs; SSL 9000 J strip on the vocal bus; CSR or bx_rooMS when CPU
+  is tight.
 
 ### More Antares
 - Auto-Tune Vocal Compressor, Vocal EQ, SoundSoap (noise cleanup), Slice,
